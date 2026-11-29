@@ -316,7 +316,7 @@
 
             <i class="pi pi-clock"></i>
 
-            Mínimo de 48h de antecedência
+            Mínimo de 2 dias de antecedência
 
           </span>
 

@@ -96,7 +96,10 @@
   const weekDays = computed<Day[]>(() => {
     const selected = normalizeDate(selectedDate.value)
     const dayOfWeek = selected.getDay()
-    const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek
+    const mondayOffset =
+      dayOfWeek === 6 ? 2 : // sábado -> avança para segunda
+        dayOfWeek === 0 ? 1 : // domingo -> avança para segunda
+          1 - dayOfWeek         // seg a sex -> volta para segunda da semana atual
     const monday = addDays(selected, mondayOffset)
 
     const result: Day[] = []
@@ -283,13 +286,6 @@
 
   async function cancel(bookingId: number) {
     if (!window.confirm('Cancelar esta reserva?')) return
-
-    toast.add({
-      severity: 'info',
-      summary: 'Cancelando',
-      detail: 'Cancelando a sua reserva, aguarde...',
-      life: 3000
-    })
 
     try {
       await bookingStore.cancel(bookingId)

@@ -12,7 +12,7 @@ public sealed class BookingService : IBookingService
     private readonly AppDbContext _context;
     private readonly CabinetAllocator _allocator;
 
-    private const int MINIMUM_HOURS = 48;
+    private const int MINIMUM_DAYS = 2;
 
     public BookingService(AppDbContext context)
     {
@@ -22,15 +22,18 @@ public sealed class BookingService : IBookingService
 
     public async Task BookAsync(DateOnly date, int classPeriodId, int teacherId, int sectionId, bool isPartial, int? chromebooksQuantity, string? subject)
     {
-        ClassPeriod? classPeriod = await GetClassPeriodByIdAsync(classPeriodId);
-        if (classPeriod is null)
+        if (!IsValidBookingDate(date))
         {
-            throw new ArgumentException("Horário de aula não encontrado");
+            throw new InvalidOperationException($"As reservas devem ser feitas com no mínimo {MINIMUM_DAYS} dias de antecedência");
         }
 
-        if (!IsValidBookingTime(date, classPeriod))
+        bool classPeriodExists = await _context.ClassPeriods
+            .AsNoTracking()
+            .AnyAsync(cp => cp.Id == classPeriodId);
+
+        if (!classPeriodExists)
         {
-            throw new InvalidOperationException($"As reservas devem ser feitas com no mínimo {MINIMUM_HOURS} horas de antecedência");
+            throw new ArgumentException("Horário de aula não encontrado");
         }
 
         if (await IsTeacherAlreadyBooked(date, classPeriodId, teacherId))
@@ -70,11 +73,11 @@ public sealed class BookingService : IBookingService
         await _context.SaveChangesAsync();
     }
 
-    private static bool IsValidBookingTime(DateOnly date, ClassPeriod classPeriod)
+    private static bool IsValidBookingDate(DateOnly date)
     {
-        DateTime classStartDate = date.ToDateTime(classPeriod.StartTime);
-        TimeSpan timeUntilClass = classStartDate - DateTime.Now;
-        return timeUntilClass.TotalHours >= MINIMUM_HOURS;
+        DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+        DateOnly earliestDate = today.AddDays(MINIMUM_DAYS);
+        return date >= earliestDate;
     }
 
     private async Task<bool> IsTeacherAlreadyBooked(DateOnly date, int classPeriodId, int teacherId)
@@ -84,14 +87,6 @@ public sealed class BookingService : IBookingService
                            b.ClassPeriodId == classPeriodId &&
                            b.TeacherId == teacherId &&
                            !b.IsCancelled);
-    }
-
-    private async Task<ClassPeriod?> GetClassPeriodByIdAsync(int id)
-    {
-        return await _context.ClassPeriods
-            .AsNoTracking()
-            .Where(cp => cp.Id == id)
-            .FirstOrDefaultAsync();
     }
 
     public async Task CancelBookingAsync(int bookingId, Guid authUserId)
