@@ -15,7 +15,7 @@ public sealed record BookingResponse(
     DateOnly Date,
     int ClassPeriodId,
     string ClassPeriodName,
-    int CabinetId,
+    int? CabinetId,
     string CabinetName,
     int TeacherId,
     string TeacherName,
@@ -31,7 +31,7 @@ public sealed record DailyBooking(
     int Id,
     int ClassPeriodId,
     string ClassPeriodName,
-    int CabinetId,
+    int? CabinetId,
     string CabinetName,
     string TeacherEmail,
     string SectionName

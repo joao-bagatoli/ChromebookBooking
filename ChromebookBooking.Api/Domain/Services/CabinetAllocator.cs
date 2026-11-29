@@ -31,8 +31,8 @@ public sealed class CabinetAllocator
     {
         // Encontra os gabinetes reservados para o horário solicitado
         var occupiedCabinetIds = todaysBookings
-            .Where(b => b.ClassPeriodId == requestClassPeriodId && !b.IsCancelled)
-            .Select(b => b.CabinetId)
+            .Where(b => b.ClassPeriodId == requestClassPeriodId && !b.IsCancelled && b.CabinetId.HasValue)
+            .Select(b => b.CabinetId!.Value)
             .ToHashSet();
 
         return activeCabinets
@@ -56,12 +56,17 @@ public sealed class CabinetAllocator
             .FirstOrDefault();
 
         // Se a turma não usou gabinete na aula anterior, pega o primeiro disponível
-        if (previouslyUsedCabinetId == 0)
+        if (previouslyUsedCabinetId is null)
         {
             return new AllocationResult(availableCabinets.First());
         }
 
-        var preferredCabinet = activeCabinets.First(c => c.Id == previouslyUsedCabinetId);
+        var preferredCabinet = activeCabinets.FirstOrDefault(c => c.Id == previouslyUsedCabinetId);
+
+        if (preferredCabinet is null)
+        {
+            return new AllocationResult(availableCabinets.First());
+        }
 
         // Se o gabinete preferido está na lista de disponíveis, apenas aloque-o
         if (availableCabinets.Any(c => c.Id == previouslyUsedCabinetId))

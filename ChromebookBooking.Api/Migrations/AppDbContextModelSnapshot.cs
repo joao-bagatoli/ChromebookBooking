@@ -30,7 +30,7 @@ namespace ChromebookBooking.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("CabinetId")
+                    b.Property<int?>("CabinetId")
                         .HasColumnType("integer");
 
                     b.Property<int?>("ChromebooksQuantity")
@@ -197,9 +197,7 @@ namespace ChromebookBooking.Api.Migrations
                 {
                     b.HasOne("ChromebookBooking.Api.Domain.Entities.Cabinet", "Cabinet")
                         .WithMany()
-                        .HasForeignKey("CabinetId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("CabinetId");
 
                     b.HasOne("ChromebookBooking.Api.Domain.Entities.ClassPeriod", "ClassPeriod")
                         .WithMany()
