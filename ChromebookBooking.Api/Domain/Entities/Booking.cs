@@ -19,8 +19,8 @@ public sealed class Booking
     public int ClassPeriodId { get; private set; }
     public ClassPeriod? ClassPeriod { get; private set; }
 
-    [Required]
-    public int CabinetId { get; private set; }
+    // ALTER TABLE
+    public int? CabinetId { get; private set; } 
     public Cabinet? Cabinet { get; private set; }
 
     [Required]
@@ -80,9 +80,9 @@ public sealed class Booking
         CreatedAt = DateTime.UtcNow;
     }
 
-    public void ChangeCabinet(int newCabinetId)
+    public void ChangeCabinet(int? newCabinetId)
     {
-        if (newCabinetId <= 0)
+        if (newCabinetId.HasValue && newCabinetId.Value <= 0)
         {
             throw new DomainException("O ID do novo gabinete deve ser válido.");
         }

@@ -26,14 +26,11 @@ public sealed class Cabinet
         IsActive = true;
     }
 
-    public void Deactivate() => IsActive = false;
-
-    public void Activate() => IsActive = true;
-
-    public void UpdateName(string newName)
+    public void Update(string newName, bool isActive)
     {
         ValidateName(newName);
         Name = newName;
+        IsActive = isActive;
     }
 
     private static void ValidateName(string name)

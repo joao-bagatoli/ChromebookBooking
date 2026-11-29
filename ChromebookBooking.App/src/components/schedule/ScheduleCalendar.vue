@@ -12,6 +12,7 @@
     isPartial: boolean
     chromebooksQuantity?: number | null
     isMine: boolean
+    canCancel: boolean
   }
 
   interface Period {
@@ -274,7 +275,7 @@
                 Reserva: {{ reservationTypeLabel(booking) }}
               </small>
 
-              <button v-if="booking.isMine && !day.isPast"
+              <button v-if="booking.canCancel && !day.isPast"
                       class="cancel-button"
                       type="button"
                       @click.stop="emit('cancelBooking', booking.id)">
@@ -316,7 +317,7 @@
 
             <i class="pi pi-clock"></i>
 
-            Mínimo de 48h de antecedência
+            Mínimo de 2 dias de antecedência
 
           </span>
 

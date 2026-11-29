@@ -6,7 +6,6 @@ import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
-import Toast from 'primevue/toast'
 import CabinetDialog from '@/components/settings/dialogs/CabinetDialog.vue'
 import { useToast } from 'primevue/usetoast'
 
@@ -79,8 +78,6 @@ const handleDialogClose = () => {
 
 <template>
   <div class="table-container">
-    <!-- Componente Toast posicionado no canto inferior direito -->
-    <Toast position="bottom-right" />
 
     <DataTable :value="filteredCabinets"
                responsiveLayout="scroll"

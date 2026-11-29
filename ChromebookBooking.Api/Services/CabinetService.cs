@@ -1,4 +1,6 @@
-﻿using ChromebookBooking.Api.Domain.Entities;
+﻿using ChromebookBooking.Api.Domain.Common.Exceptions;
+using ChromebookBooking.Api.Domain.Entities;
+using ChromebookBooking.Api.Domain.Services;
 using ChromebookBooking.Api.DTOs;
 using ChromebookBooking.Api.Infrastructure;
 using ChromebookBooking.Api.Interfaces;
@@ -9,10 +11,12 @@ namespace ChromebookBooking.Api.Services;
 public sealed class CabinetService : ICabinetService
 {
     private readonly AppDbContext _context;
+    private readonly CabinetAllocator _allocator;
 
     public CabinetService(AppDbContext context)
     {
         _context = context;
+        _allocator = new CabinetAllocator();
     }
 
     public async Task<IReadOnlyList<CabinetResponse>> GetAllCabinetsAsync()
@@ -49,21 +53,12 @@ public sealed class CabinetService : ICabinetService
     public async Task UpdateCabinetAsync(int id, UpdateCabinetRequest request)
     {
         Cabinet cabinet = await GetCabinetAsync(id);
-        cabinet.UpdateName(request.Name);
-        await _context.SaveChangesAsync();
-    }
-
-    public async Task ActivateCabinetAsync(int id)
-    {
-        Cabinet cabinet = await GetCabinetAsync(id);
-        cabinet.Activate();
-        await _context.SaveChangesAsync();
-    }
-
-    public async Task DeactivateCabinetAsync(int id)
-    {
-        Cabinet cabinet = await GetCabinetAsync(id);
-        cabinet.Deactivate();
+        bool wasDeactivated = cabinet.IsActive && !request.IsActive;
+        cabinet.Update(request.Name, request.IsActive);
+        if (wasDeactivated)
+        {
+            await ReallocateFutureBookingsAsync(cabinet.Id);
+        }
         await _context.SaveChangesAsync();
     }
 
@@ -134,6 +129,62 @@ public sealed class CabinetService : ICabinetService
     {
         return await _context.Cabinets.FindAsync(id)
             ?? throw new KeyNotFoundException($"Gabinete com ID {id} não encontrado.");
+    }
+
+    private async Task ReallocateFutureBookingsAsync(int deactivatedCabinetId)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        var affectedDates = await _context.Bookings
+            .AsNoTracking()
+            .Where(b => b.CabinetId == deactivatedCabinetId && b.Date >= today && !b.IsCancelled)
+            .Select(b => b.Date)
+            .Distinct()
+            .ToListAsync();
+
+        if (affectedDates.Count == 0) return;
+
+        var otherActiveCabinets = await _context.Cabinets
+            .AsNoTracking()
+            .Where(c => c.IsActive && c.Id != deactivatedCabinetId)
+            .ToListAsync();
+
+        var bookingsOnAffectedDates = await _context.Bookings
+            .Where(b => affectedDates.Contains(b.Date) && !b.IsCancelled)
+            .ToListAsync();
+
+        foreach (var dateGroup in bookingsOnAffectedDates.GroupBy(b => b.Date))
+        {
+            var dayBookings = dateGroup.ToList();
+            var toReallocate = dayBookings.Where(b => b.CabinetId == deactivatedCabinetId).ToList();
+
+            foreach (var booking in toReallocate)
+            {
+                booking.ChangeCabinet(null);
+
+                if (otherActiveCabinets.Count == 0) continue;
+
+                try
+                {
+                    var result = _allocator.Allocate(
+                        booking.ClassPeriodId,
+                        booking.SectionId,
+                        otherActiveCabinets,
+                        dayBookings);
+
+                    if (result.BookingToSwap != null && result.ReplacementCabinet != null)
+                    {
+                        result.BookingToSwap.ChangeCabinet(result.ReplacementCabinet.Id);
+                    }
+
+                    booking.ChangeCabinet(result.AllocatedCabinet.Id);
+                }
+                catch (DomainException)
+                {
+                    // Sem gabinete disponível neste horário: permanece null
+                }
+            }
+        }
     }
 
 }

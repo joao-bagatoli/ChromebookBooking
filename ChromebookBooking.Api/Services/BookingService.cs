@@ -12,7 +12,7 @@ public sealed class BookingService : IBookingService
     private readonly AppDbContext _context;
     private readonly CabinetAllocator _allocator;
 
-    private const int MINIMUM_HOURS = 48;
+    private const int MINIMUM_DAYS = 2;
 
     public BookingService(AppDbContext context)
     {
@@ -22,18 +22,25 @@ public sealed class BookingService : IBookingService
 
     public async Task BookAsync(DateOnly date, int classPeriodId, int teacherId, int sectionId, bool isPartial, int? chromebooksQuantity, string? subject)
     {
-        ClassPeriod? classPeriod = await GetClassPeriodByIdAsync(classPeriodId);
-        if (classPeriod is null)
+        if (!IsValidBookingDate(date))
+        {
+            throw new InvalidOperationException($"As reservas devem ser feitas com no mínimo {MINIMUM_DAYS} dias de antecedência");
+        }
+
+        bool classPeriodExists = await _context.ClassPeriods
+            .AsNoTracking()
+            .AnyAsync(cp => cp.Id == classPeriodId);
+
+        if (!classPeriodExists)
         {
             throw new ArgumentException("Horário de aula não encontrado");
         }
 
-        if (!IsValidBookingTime(date, classPeriod))
-        {
-            throw new InvalidOperationException($"As reservas devem ser feitas com no mínimo {MINIMUM_HOURS} horas de antecedência");
-        }
+        var todaysBookings = await _context.Bookings
+            .Where(b => b.Date == date && !b.IsCancelled)
+            .ToListAsync();
 
-        if (await IsTeacherAlreadyBooked(date, classPeriodId, teacherId))
+        if (IsTeacherAlreadyBooked(todaysBookings, classPeriodId, teacherId))
         {
             throw new InvalidOperationException("Você já possui uma reserva para este mesmo horário em outra turma.");
         }
@@ -43,16 +50,12 @@ public sealed class BookingService : IBookingService
             .Where(c => c.IsActive == true)
             .ToListAsync();
 
-        var todaysBookings = await _context.Bookings
-            .Where(b => b.Date == date)
-            .ToListAsync();
-
         var allocationResult = _allocator.Allocate(classPeriodId, sectionId, activeCabinets, todaysBookings);
 
         if (allocationResult.BookingToSwap != null && allocationResult.ReplacementCabinet != null)
         {
             allocationResult.BookingToSwap.ChangeCabinet(allocationResult.ReplacementCabinet.Id);
-            _context.Bookings.Update(allocationResult.BookingToSwap);
+            //_context.Bookings.Update(allocationResult.BookingToSwap); NÃO PRECISA
         }
 
         var booking = new Booking(
@@ -65,33 +68,21 @@ public sealed class BookingService : IBookingService
             chromebooksQuantity,
             subject);
 
-        await _context.Bookings.AddAsync(booking);
-
+        _context.Bookings.Add(booking);
         await _context.SaveChangesAsync();
     }
 
-    private static bool IsValidBookingTime(DateOnly date, ClassPeriod classPeriod)
+    private static bool IsValidBookingDate(DateOnly date)
     {
-        DateTime classStartDate = date.ToDateTime(classPeriod.StartTime);
-        TimeSpan timeUntilClass = classStartDate - DateTime.Now;
-        return timeUntilClass.TotalHours >= MINIMUM_HOURS;
+        DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+        DateOnly earliestDate = today.AddDays(MINIMUM_DAYS);
+        return date >= earliestDate;
     }
 
-    private async Task<bool> IsTeacherAlreadyBooked(DateOnly date, int classPeriodId, int teacherId)
+    private static bool IsTeacherAlreadyBooked(IList<Booking> todaysBookings, int classPeriodId, int teacherId)
     {
-        return await _context.Bookings
-            .AnyAsync(b => b.Date == date &&
-                           b.ClassPeriodId == classPeriodId &&
-                           b.TeacherId == teacherId &&
-                           !b.IsCancelled);
-    }
-
-    private async Task<ClassPeriod?> GetClassPeriodByIdAsync(int id)
-    {
-        return await _context.ClassPeriods
-            .AsNoTracking()
-            .Where(cp => cp.Id == id)
-            .FirstOrDefaultAsync();
+        return todaysBookings
+            .Any(b => b.ClassPeriodId == classPeriodId && b.TeacherId == teacherId);
     }
 
     public async Task CancelBookingAsync(int bookingId, Guid authUserId)
@@ -142,11 +133,11 @@ public sealed class BookingService : IBookingService
                 b.ClassPeriodId,
                 b.ClassPeriod!.Name,
                 b.CabinetId,
-                b.Cabinet!.Name,
-                b.Teacher!.Id,
+                b.Cabinet != null ? b.Cabinet.Name : null,
+                b.TeacherId,
                 b.Teacher!.Name,
                 b.Teacher!.Email.Value,
-                b.Section!.Id,
+                b.SectionId,
                 b.Section!.Name,
                 b.IsPartial,
                 b.ChromebooksQuantity,

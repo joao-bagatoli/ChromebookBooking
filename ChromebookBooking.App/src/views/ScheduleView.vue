@@ -43,6 +43,8 @@
     () => authStore.user?.email?.toLowerCase() ?? '',
   )
 
+  const isAdmin = computed(() => authStore.profile?.role === 'Admin')
+
   const sections = ref<Section[]>([])
   const periods = ref<Period[]>([])
   const loadError = ref<string | null>(null)
@@ -96,7 +98,10 @@
   const weekDays = computed<Day[]>(() => {
     const selected = normalizeDate(selectedDate.value)
     const dayOfWeek = selected.getDay()
-    const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek
+    const mondayOffset =
+      dayOfWeek === 6 ? 2 : // sábado -> avança para segunda
+        dayOfWeek === 0 ? 1 : // domingo -> avança para segunda
+          1 - dayOfWeek         // seg a sex -> volta para segunda da semana atual
     const monday = addDays(selected, mondayOffset)
 
     const result: Day[] = []
@@ -159,17 +164,21 @@
   }
 
   function getBookings(day: Day, period: Period) {
-    return bookingStore.getBookings(day.key, period.id).map(booking => ({
-      id: booking.id,
-      className: booking.sectionName,
-      teacher: booking.teacherName ?? booking.teacherEmail,
-      cabinetId: booking.cabinetId,
-      cabinetName: booking.cabinetName,
-      discipline: booking.subject ?? undefined,
-      isPartial: booking.isPartial,
-      chromebooksQuantity: booking.chromebooksQuantity ?? null,
-      isMine: booking.teacherEmail.toLowerCase() === loggedEmail.value,
-    }))
+    return bookingStore.getBookings(day.key, period.id).map(booking => {
+      const isMine = booking.teacherEmail.toLowerCase() === loggedEmail.value
+      return {
+        id: booking.id,
+        className: booking.sectionName,
+        teacher: booking.teacherName ?? booking.teacherEmail,
+        cabinetId: booking.cabinetId,
+        cabinetName: booking.cabinetName,
+        discipline: booking.subject ?? undefined,
+        isPartial: booking.isPartial,
+        chromebooksQuantity: booking.chromebooksQuantity ?? null,
+        isMine: isMine,
+        canCancel: isMine || isAdmin.value,
+      }
+    })
   }
 
   function getAvailableCabinets(day: Day, period: Period) {
@@ -283,13 +292,6 @@
 
   async function cancel(bookingId: number) {
     if (!window.confirm('Cancelar esta reserva?')) return
-
-    toast.add({
-      severity: 'info',
-      summary: 'Cancelando',
-      detail: 'Cancelando a sua reserva, aguarde...',
-      life: 3000
-    })
 
     try {
       await bookingStore.cancel(bookingId)
