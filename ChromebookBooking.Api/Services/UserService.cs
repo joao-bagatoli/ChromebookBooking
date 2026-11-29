@@ -26,6 +26,7 @@ public sealed class UserService : IUserService
         return await _context.Users
             .Include(u => u.Sections)
             .AsNoTracking()
+            .OrderBy(u => u.Name)
             .Select(u => ToResponse(u))
             .ToListAsync();
     }
