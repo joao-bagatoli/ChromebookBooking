@@ -43,6 +43,8 @@
     () => authStore.user?.email?.toLowerCase() ?? '',
   )
 
+  const isAdmin = computed(() => authStore.profile?.role === 'Admin')
+
   const sections = ref<Section[]>([])
   const periods = ref<Period[]>([])
   const loadError = ref<string | null>(null)
@@ -162,17 +164,21 @@
   }
 
   function getBookings(day: Day, period: Period) {
-    return bookingStore.getBookings(day.key, period.id).map(booking => ({
-      id: booking.id,
-      className: booking.sectionName,
-      teacher: booking.teacherName ?? booking.teacherEmail,
-      cabinetId: booking.cabinetId,
-      cabinetName: booking.cabinetName,
-      discipline: booking.subject ?? undefined,
-      isPartial: booking.isPartial,
-      chromebooksQuantity: booking.chromebooksQuantity ?? null,
-      isMine: booking.teacherEmail.toLowerCase() === loggedEmail.value,
-    }))
+    return bookingStore.getBookings(day.key, period.id).map(booking => {
+      const isMine = booking.teacherEmail.toLowerCase() === loggedEmail.value
+      return {
+        id: booking.id,
+        className: booking.sectionName,
+        teacher: booking.teacherName ?? booking.teacherEmail,
+        cabinetId: booking.cabinetId,
+        cabinetName: booking.cabinetName,
+        discipline: booking.subject ?? undefined,
+        isPartial: booking.isPartial,
+        chromebooksQuantity: booking.chromebooksQuantity ?? null,
+        isMine: isMine,
+        canCancel: isMine || isAdmin.value,
+      }
+    })
   }
 
   function getAvailableCabinets(day: Day, period: Period) {
