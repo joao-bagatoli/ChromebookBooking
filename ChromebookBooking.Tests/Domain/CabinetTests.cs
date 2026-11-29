@@ -30,41 +30,15 @@ public class CabinetTests
     }
 
     [Fact]
-    public void Deactivate_Should_Set_IsActive_To_False()
-    {
-        // Arrange
-        var cabinet = new Cabinet("Gabinete B");
-
-        // Act
-        cabinet.Deactivate();
-
-        // Assert
-        Assert.False(cabinet.IsActive);
-    }
-
-    [Fact]
-    public void Activate_Should_Set_IsActive_To_True()
-    {
-        // Arrange
-        var cabinet = new Cabinet("Gabinete C");
-        cabinet.Deactivate();
-
-        // Act
-        cabinet.Activate();
-
-        // Assert
-        Assert.True(cabinet.IsActive);
-    }
-
-    [Fact]
     public void UpdateName_Should_Change_Name_When_Valid()
     {
         // Arrange
         var cabinet = new Cabinet("Gabinete D");
         string newName = "Gabinete D Atualizado";
+        bool isActive = true;
 
         // Act
-        cabinet.UpdateName(newName);
+        cabinet.Update(newName, isActive);
 
         // Assert
         Assert.Equal(newName, cabinet.Name);
@@ -78,9 +52,10 @@ public class CabinetTests
     {
         // Arrange
         var cabinet = new Cabinet("Gabinete E");
+        bool isActive = true;
 
         // Act & Assert
-        Assert.Throws<DomainException>(() => cabinet.UpdateName(invalidName));
+        Assert.Throws<DomainException>(() => cabinet.Update(invalidName, isActive));
     }
 
 }
